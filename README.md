@@ -93,7 +93,7 @@ fuzzy-logic-project/
 - **Features (our choice, the paper does not list them):** `flavanoids`, `proline`, `color_intensity`, `alcohol`. They were chosen in `notebooks/01_data_exploration.ipynb` using mutual information, correlation and a quick decision-tree check on the **whole** dataset (an exploratory analysis; see Limitations).
 
 ## Installation
-Python **3.10–3.12** is required by the pinned versions (`numpy==1.26.4`, `pandas==2.2.2` and `scipy==1.13.1` do not provide Python 3.13 builds). The project was developed and run on Google Colab (Linux).
+Python **3.10–3.12** is required by the pinned versions (`numpy==1.26.4`, `pandas==2.2.2` and `scipy==1.13.1` do not provide Python 3.13 builds). The project was developed and run on Google Colab (Linux). On Python 3.13 you can install the same packages without version pins (`pip install numpy pandas scikit-learn scipy matplotlib`); a full `run_all.py` run on Windows with NumPy 2.5, pandas 3.1, scikit-learn 1.9, SciPy 1.18 and Matplotlib 3.11 gave the same accuracy and F1 values as the committed CSVs. Only the timings and the Wilcoxon p-value differed.
 
 ```bash
 git clone https://github.com/Bayraminadresi/fuzzy-logic-project.git
@@ -130,12 +130,12 @@ The paper's only concrete example (Section 7, Fig. 7) is a FisPro classifier on 
 |---|---|---|
 | Task / data | Classification, Wine | Classification, Wine |
 | Rules / features | 12 rules, 4 features | 12 rules, 4 features (3 terms per feature) |
-| Scale / Local | green | green (mean 2.48 rules fire per sample, measured) |
+| Scale / Local | green | baseline: **orange** (mean 4.82 rules with firing > 0.05 per sample); proposed model: green (2.48) — both measured on the full dataset |
 | Scale / Global | orange | orange (12 rules, 4 features) |
 | Audience (designer / expert / end user) | green / orange / red | green / orange / red (qualitative, **not measured**) |
 | Stage (pre / in / post-hoc) | green / green / red | green / green / red for the baseline; orange after K1 |
 
-Note: `run_baseline.py` first writes the baseline-only lens table, but `run_k1_topk.py` (which runs next) overwrites `lens_analysis.csv` and `lens_analysis.png` using the **proposed** model (quantile SFP + vote). The committed table therefore reports the 2.48 rules-per-sample value and the post-hoc evidence for the proposed model, not for the uniform + centroid baseline.
+Note: `run_baseline.py` first writes the baseline-only lens table, but `run_k1_topk.py` (which runs next) overwrites `lens_analysis.csv` and `lens_analysis.png` using the **proposed** model (quantile SFP + vote). The committed table therefore reports the 2.48 rules-per-sample value and the post-hoc evidence for the proposed model, not for the uniform + centroid baseline. For the baseline the same measure is 4.82 rules per sample, which falls into our orange band (3–6); so on Scale/Local our structural baseline does **not** match the paper's green rating, and the quantile partitions (K2) are what bring it to green. The value 4.82 is written to `lens_analysis.csv` by `run_baseline.py` and then overwritten by `run_k1_topk.py`, so it is not in the committed CSV; run `python experiments/baseline/run_baseline.py` on its own to see it.
 
 Baseline (`experiments/baseline/run_baseline.py`), 5x5 repeated stratified CV (25 folds, same folds for every model):
 
@@ -168,13 +168,17 @@ Accuracy / macro-F1 over 25 folds (mean ± std; all tables in `results/tables/`)
 | K1 on proposed, k = 9 | 0.938 ± 0.035 | 0.938 | 9 |
 | K1 on proposed, k = 6 | 0.924 ± 0.045 | 0.920 | 6 |
 
-Baseline vs proposed (`results/tables/final_comparison.csv`): accuracy +34.7 pp, macro-F1 +44.9 pp, rule count 12 → 12 (→ 9 with K1, within 0.02 accuracy of the full model). Paired Wilcoxon signed-rank tests (uniform vs quantile with centroid; centroid vs vote with uniform) give p = 5.96e-08 (the second-method score is higher in all 25 folds); because CV folds are not independent this is descriptive only.
+Baseline vs proposed (`results/tables/final_comparison.csv`): accuracy +34.7 pp, macro-F1 +44.9 pp, rule count 12 → 12 (→ 9 with K1, within 0.02 accuracy of the full model). Paired Wilcoxon signed-rank tests (uniform vs quantile with centroid; centroid vs vote with uniform) give p = 5.96e-08 (the second-method score is higher in all 25 folds; this is the exact two-sided value 2/2^25); because CV folds are not independent this is descriptive only. The p-value depends on the SciPy version: with SciPy 1.18 (Python 3.13) the same folds give p ≈ 1.2e-05, because the default test method differs. Accuracy and F1 values do not change between versions.
 
 K1 top-k curve (proposed model): k=3 → 0.847, k=6 → 0.924, k=9 → 0.938, k=12 → 0.950 accuracy. On the baseline model the curve stays between about 0.58 and 0.63 for k ≥ 2 (`results/tables/k1_topk_curve_baseline.csv`), which shows that its weakness is the defuzzifier and not the number of rules.
 
-Figures: `baseline_mfs.png`, `baseline_boxplot.png`, `lens_analysis.png`, `k1_topk_curve.png`, `k2_partitions.png`, `final_comparison.png` in `results/figures/`.
+Figures: `baseline_mfs.png`, `baseline_boxplot.png`, `lens_analysis.png`, `k1_topk_curve.png`, `k2_partitions.png`, `final_comparison.png` in `results/figures/`. These six are regenerated by `run_all.py`.
 
-**Honest reading of the results.** The large gain is mostly due to replacing centroid with vote. Once vote is used, quantile partitions are not better than uniform ones (0.950 vs 0.953). K2 helps only under centroid. The proposed model is therefore not the single best configuration (uniform + vote is slightly higher); it was kept because it combines both extensions. The proposed model was also slower than the baseline in `final_comparison.csv` (3.33 ms vs 2.16 ms per fit+predict, +1.17 ms), a difference larger than the baseline's own fold-to-fold spread (± 0.42 ms); it was not profiled, so its cause (e.g. quantile computation) is not established. In absolute terms both are a few milliseconds on a shared Colab CPU and timings are noisy.
+The other PNG files in `results/figures/` were drawn separately in Colab for the report and are **not** produced by `run_all.py`:
+- `Code_Generated_Image.png`: pooled 5x5 CV confusion matrices of the four FRBM variants (890 predictions each). The counts match what `src/` produces on the same folds.
+- `Sekil_1` … `Sekil_4_*.png`: Turkish-labelled versions of the comparison, K2, K1 and three-lens figures. `Sekil_1` rounds the K1 k=6 accuracy to 0.925 and the k=9 macro-F1 to 0.937; the CSV values are 0.924 and 0.938.
+
+**Honest reading of the results.** The large gain is mostly due to replacing centroid with vote. Once vote is used, quantile partitions are not better than uniform ones (0.950 vs 0.953). K2 helps only under centroid. The proposed model is therefore not the single best configuration (uniform + vote is slightly higher); it was kept because it combines both extensions. The proposed model was also slower than the baseline in `final_comparison.csv` (4.32 ms vs 3.22 ms per fit+predict, +1.10 ms), a difference larger than the fold-to-fold spread of either model (± 0.30 ms baseline, ± 0.10 ms proposed). The two timings come from different script runs (`run_baseline.py` and `run_k3_defuzz.py`); inside `run_k3_defuzz.py` alone, uniform + centroid takes 3.18 ms and quantile + vote 4.32 ms. The gap was not profiled, so its cause (e.g. quantile computation or the per-sample vote loop) is not established. In absolute terms all FRBM variants take 3–5 ms on a shared Colab CPU and timings are noisy; re-running on another machine gives different absolute values.
 
 ## Limitations
 - **No numerical reproduction of the paper:** it reports no accuracy or parameters, and FisPro (Java) was not run. Our rule induction (Wang-Mendel + confidence pruning) only approximates FisPro's.
@@ -189,10 +193,18 @@ Figures: `baseline_mfs.png`, `baseline_boxplot.png`, `lens_analysis.png`, `k1_to
 All code in `src/` and `experiments/` was written for this project; the paper has no official code and FisPro code was not used. Libraries used: NumPy, pandas, scikit-learn, SciPy, Matplotlib (see `requirements.txt`). Use of generative AI tools is declared in the report (section "Generative AI Usage Disclosure").
 
 ## References
-1. L. Pickering, K. Cohen, and B. De Baets, "A narrative review on the interpretability of fuzzy rule-based models from a modern interpretable machine learning perspective," *Int. J. Fuzzy Syst.*, 2025, doi: 10.1007/s40815-025-02022-z.
-2. S. Aeberhard and M. Forina, "Wine," UCI Machine Learning Repository, 1992, doi: 10.24432/C5PC7J.
-3. S. Guillaume and B. Charnomordic, "Learning interpretable fuzzy inference systems with FisPro," *Inf. Sci.*, vol. 181, no. 20, pp. 4409–4427, 2011, doi: 10.1016/j.ins.2011.03.025.
-4. E. H. Ruspini, "A new approach to clustering," *Inf. Control*, vol. 15, no. 1, pp. 22–32, 1969.
-5. C. Rudin, "Stop explaining black box machine learning models for high stakes decisions and use interpretable models instead," *Nat. Mach. Intell.*, vol. 1, no. 5, pp. 206–215, 2019, doi: 10.1038/s42256-019-0048-x.
+Numbering is the same as in `report/report.pdf` ([11] is the Ruspini paper cited for the strong fuzzy partition).
 
-The same list is kept in `references/README.md`.
+1. L. Pickering, K. Cohen, and B. De Baets, "A narrative review on the interpretability of fuzzy rule-based models from a modern interpretable machine learning perspective," *Int. J. Fuzzy Syst.*, vol. 28, no. 4, pp. 1313–1332, 2025, doi: 10.1007/s40815-025-02022-z.
+2. S. Aeberhard and M. Forina, "Wine," UCI Machine Learning Repository, 1992, doi: 10.24432/C5PC7J.
+3. S. Guillaume, "Designing fuzzy inference systems from data: An interpretability-oriented review," *IEEE Trans. Fuzzy Syst.*, vol. 9, no. 3, pp. 426–443, Jun. 2001, doi: 10.1109/91.928739.
+4. S. Guillaume and B. Charnomordic, "Learning interpretable fuzzy inference systems with FisPro," *Inf. Sci.*, vol. 181, no. 20, pp. 4409–4427, Oct. 2011, doi: 10.1016/j.ins.2011.03.025.
+5. L.-X. Wang and J. M. Mendel, "Generating fuzzy rules by learning from examples," *IEEE Trans. Syst., Man, Cybern.*, vol. 22, no. 6, pp. 1414–1427, 1992, doi: 10.1109/21.199466.
+6. J. Hühn and E. Hüllermeier, "FURIA: An algorithm for unordered fuzzy rule induction," *Data Min. Knowl. Discov.*, vol. 19, no. 3, pp. 293–319, 2009, doi: 10.1007/s10618-009-0131-8.
+7. J. M. Alonso and L. Magdalena, "HILK++: An interpretability-guided fuzzy modeling methodology for learning readable and comprehensible fuzzy rule-based classifiers," *Soft Comput.*, vol. 15, no. 10, pp. 1959–1980, 2011, doi: 10.1007/s00500-010-0628-5.
+8. C. Rudin, "Stop explaining black box machine learning models for high stakes decisions and use interpretable models instead," *Nat. Mach. Intell.*, vol. 1, no. 5, pp. 206–215, 2019, doi: 10.1038/s42256-019-0048-x.
+9. J. M. Alonso, C. Castiello, and C. Mencar, "Interpretability of fuzzy systems: Current research trends and prospects," in *Springer Handbook of Computational Intelligence*, J. Kacprzyk and W. Pedrycz, Eds. Berlin, Germany: Springer, 2015, pp. 219–237, doi: 10.1007/978-3-662-43505-2_14.
+10. A. Fernandez, F. Herrera, O. Cordon, M. J. del Jesus, and F. Marcelloni, "Evolutionary fuzzy systems for explainable artificial intelligence: Why, when, what for, and where to?," *IEEE Comput. Intell. Mag.*, vol. 14, no. 1, pp. 69–81, 2019, doi: 10.1109/MCI.2018.2881645.
+11. E. H. Ruspini, "A new approach to clustering," *Inf. Control*, vol. 15, no. 1, pp. 22–32, 1969, doi: 10.1016/S0019-9958(69)90591-9.
+
+All DOIs were checked against Crossref/DataCite. The same list is kept in `references/README.md`; `references/literature_table.md` compares them.
