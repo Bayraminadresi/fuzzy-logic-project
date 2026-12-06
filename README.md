@@ -2,7 +2,6 @@
 
 ## Student Information
 - **Student Name:** Bayram KÜLTER
-- **Student ID:** 1306220123
 - **Course:** Bulanık Mantık
 - **GitHub Repository:** https://github.com/Bayraminadresi/fuzzy-logic-project
 
